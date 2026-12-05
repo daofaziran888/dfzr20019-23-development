@@ -10,6 +10,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.dispatch_feature import router as feature_router
 from app.intake import router as intake_router
+from app.correction_feature import (
+    router as correction_router,
+    batch_router as batch_workflow_router,
+)
 from app.config import settings
 from app.routers import ROUTERS
 from app.store import store
@@ -40,5 +44,8 @@ def overview() -> dict[str, object]:
 # 否则固定路径会被动态路径抢先匹配。
 app.include_router(feature_router)
 app.include_router(intake_router)
+# 复测更正与归集确认工作流的固定路径必须先于 /api/{module} 动态路由注册。
+app.include_router(correction_router)
+app.include_router(batch_workflow_router)
 for module in ROUTERS:
     app.include_router(module.router)

@@ -1,4 +1,6 @@
-from pydantic import BaseModel, ConfigDict, Field
+import json
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Intake(BaseModel):
@@ -112,6 +114,57 @@ class RawReadingInput(Intake):
         default=None,
     )
 
+    @field_validator('field_3', mode='before')
+    @classmethod
+    def _coerce_numeric_value(cls, value):
+        # 场景脚本可能直接提交 JSON 数字 4/6；台账字段契约为字符串，统一归一为文本。
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return str(value)
+        return value
+
+
+class ReadingCorrectionInput(Intake):
+    '复测更正由采集员锁定同一传感器与采样时段后提交新值；原值、原单位与回执保留为历史版本。'
+    field_1: str = Field(
+        alias='读数编号',
+        min_length=1,
+    )
+    field_2: str = Field(
+        alias='新值',
+        min_length=1,
+    )
+    field_3: str | None = Field(
+        alias='更正申请编号',
+        default=None,
+    )
+    field_4: str | None = Field(
+        alias='传感器编号',
+        default=None,
+    )
+    field_5: str | None = Field(
+        alias='采样时段',
+        default=None,
+    )
+    field_6: str | None = Field(
+        alias='单位',
+        default=None,
+    )
+    field_7: str | None = Field(
+        alias='采集员',
+        default=None,
+    )
+    field_8: str | None = Field(
+        alias='更正原因',
+        default=None,
+    )
+
+    @field_validator('field_2', mode='before')
+    @classmethod
+    def _coerce_new_value(cls, value):
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return str(value)
+        return value
+
 
 class AggBatchInput(Intake):
     '归集批次由负责人核对时间窗口与采读数后，执行生成批次。'
@@ -147,6 +200,16 @@ class AggBatchInput(Intake):
         alias='备注说明',
         default=None,
     )
+
+    @field_validator('field_3', mode='before')
+    @classmethod
+    def _stringify_selected_readings(cls, value):
+        # 允许直接提交读数编号列表/对象；统一序列化为文本，工作流解析时可还原。
+        if isinstance(value, (list, dict)):
+            return json.dumps(value, ensure_ascii=False)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return str(value)
+        return value
 
 
 class AnomalyDetectInput(Intake):
@@ -657,6 +720,7 @@ PAYLOADS = {
     'sensor': SensorInput,
     'bridge_seg': BridgeSegInput,
     'raw_reading': RawReadingInput,
+    'reading_correction': ReadingCorrectionInput,
     'agg_batch': AggBatchInput,
     'anomaly_detect': AnomalyDetectInput,
     'push_target': PushTargetInput,
